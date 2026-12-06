@@ -140,12 +140,29 @@ Xray должен быть включён API (см. [Настройка Xray](#
 - `--no-hwid` — не отправлять HWID роутера при запросе подписок
 - `--include <маска>` — оставить только узлы, имя которых подходит под маску; можно указать несколько раз
 - `--exclude <маска>` — отбросить узлы, имя которых подходит под маску; можно указать несколько раз
+- `--include-protocol <протоколы>` — оставить только узлы с указанными протоколами (`vless`, `vmess`, `trojan`, `shadowsocks`, `hysteria2`); через запятую, можно указать несколько раз
+- `--exclude-protocol <протоколы>` — отбросить узлы с указанными протоколами; через запятую, можно указать несколько раз
+- `--include-security <security>` — оставить только узлы с указанным security транспорта (`reality`, `tls`, `none`); через запятую, можно указать несколько раз
+- `--exclude-security <security>` — отбросить узлы с указанным security транспорта (`reality`, `tls`, `none`); через запятую, можно указать несколько раз
 
 Маска сравнивается с именем узла целиком, без учёта регистра: `*` — любые символы,
 `?` — один символ, `[...]` — один из символов. Маски нужно брать в кавычки:
 
 ```bash
 xkeen-subscription-watcher --exclude '*Russia*' --exclude '*🇷🇺*' --tag <tag> --url '<url>'
+```
+
+`--include-protocol`/`--exclude-protocol` и `--include-security`/`--exclude-security` сравнивают
+значения без учёта регистра. `security: none` означает транспорт без TLS (например, «голый» VMess),
+`shadowsocks` имеет `security: none`, а `hysteria2` — `security: tls`.
+
+```bash
+# отбросить «голые» VMess без TLS
+xkeen-subscription-watcher --exclude-protocol vmess --tag <tag> --url '<url>'
+# или отбросить все узлы без TLS
+xkeen-subscription-watcher --exclude-security none --tag <tag> --url '<url>'
+# оставить только reality/tls
+xkeen-subscription-watcher --include-security reality,tls --tag <tag> --url '<url>'
 ```
 
 ## Установка
