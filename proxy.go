@@ -342,3 +342,33 @@ func queryDefault(q url.Values, key, defaultValue string) string {
 	}
 	return defaultValue
 }
+
+// proxyType возвращает протокол и security транспорта узла в каноническом виде для
+// typeFilter. У vmess поле security перекрывается шифром scy, поэтому берём security
+// транспорта явно из streamParams.
+func proxyType(p proxy) (protocol, security string) {
+	switch v := p.(type) {
+	case vlessProxy:
+		return "vless", normalizeSecurity(v.security)
+	case vmessProxy:
+		return "vmess", normalizeSecurity(v.streamParams.security)
+	case trojanProxy:
+		return "trojan", normalizeSecurity(v.security)
+	case shadowSocksProxy:
+		return "shadowsocks", "none"
+	case hysteria2Proxy:
+		return "hysteria2", "tls"
+	default:
+		return "unknown", "none"
+	}
+}
+
+// normalizeSecurity приводит значение security транспорта к каноническому виду: пустое
+// значение считается "none" (транспорт без TLS).
+func normalizeSecurity(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" {
+		return "none"
+	}
+	return s
+}
