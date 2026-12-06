@@ -45,6 +45,10 @@ func newRootCmd() *cobra.Command {
 		noHWID             bool
 		include            []string
 		exclude            []string
+		includeProtocol    []string
+		excludeProtocol    []string
+		includeSecurity    []string
+		excludeSecurity    []string
 		tagFlag            string
 		urlFlag            string
 	)
@@ -64,6 +68,9 @@ func newRootCmd() *cobra.Command {
 			}
 			cfg.sendHWID = !noHWID
 			if cfg.filter, err = newNameFilter(include, exclude); err != nil {
+				return err
+			}
+			if cfg.typeFilter, err = newTypeFilter(includeProtocol, excludeProtocol, includeSecurity, excludeSecurity); err != nil {
 				return err
 			}
 			return execute(cfg)
@@ -90,6 +97,14 @@ func newRootCmd() *cobra.Command {
 		"Оставить только узлы, имя которых подходит под маску (*, ?, [...]); можно указать несколько раз.")
 	cmd.Flags().StringArrayVar(&exclude, "exclude", nil,
 		"Отбросить узлы, имя которых подходит под маску (*, ?, [...]); можно указать несколько раз.")
+	cmd.Flags().StringSliceVar(&includeProtocol, "include-protocol", nil,
+		"Оставить только узлы с указанными протоколами (vless, vmess, trojan, shadowsocks, hysteria2); через запятую, можно несколько раз.")
+	cmd.Flags().StringSliceVar(&excludeProtocol, "exclude-protocol", nil,
+		"Отбросить узлы с указанными протоколами (vless, vmess, trojan, shadowsocks, hysteria2); через запятую, можно несколько раз.")
+	cmd.Flags().StringSliceVar(&includeSecurity, "include-security", nil,
+		"Оставить только узлы с указанным security транспорта (reality, tls, none); через запятую, можно несколько раз.")
+	cmd.Flags().StringSliceVar(&excludeSecurity, "exclude-security", nil,
+		"Отбросить узлы с указанным security транспорта (reality, tls, none); через запятую, можно несколько раз.")
 
 	cmd.AddCommand(newVersionCmd())
 
@@ -149,6 +164,7 @@ type config struct {
 	sendHWID           bool
 	device             *deviceInfo
 	filter             nameFilter
+	typeFilter         typeFilter
 }
 
 type subscription struct {
@@ -383,6 +399,11 @@ func getOutbounds(sub subscription, cfg config) ([]any, error) {
 			continue
 		}
 
+		if protocol, security := proxyType(p); !cfg.typeFilter.allows(protocol, security) {
+			filtered++
+			continue
+		}
+
 		tag := sub.tag
 		if !cfg.singleProxy {
 			if name := getProxyName(proxyURL); name != "" {
@@ -406,7 +427,7 @@ func getOutbounds(sub subscription, cfg config) ([]any, error) {
 	}
 
 	if filtered > 0 {
-		log.Printf("В подписке %q отфильтровано узлов по --include/--exclude: %d.", sub.tag, filtered)
+		log.Printf("В подписке %q отфильтровано узлов по фильтрам: %d.", sub.tag, filtered)
 	}
 	return result, nil
 }
