@@ -134,7 +134,7 @@ func parseProxyURL(rawURL string) (proxy, error) {
 		return vlessProxy{
 			streamParams: streamParams{
 				network:     query.Get("type"),
-				security:    query.Get("security"),
+				security:    parseSecurity(query.Get("security")),
 				serverName:  query.Get("sni"),
 				fingerprint: query.Get("fp"),
 				publicKey:   query.Get("pbk"),
@@ -162,7 +162,7 @@ func parseProxyURL(rawURL string) (proxy, error) {
 		return trojanProxy{
 			streamParams: streamParams{
 				network:       network,
-				security:      queryDefault(query, "security", "tls"),
+				security:      parseSecurity(queryDefault(query, "security", "tls")),
 				serverName:    query.Get("sni"),
 				fingerprint:   query.Get("fp"),
 				alpn:          splitCSV(query.Get("alpn")),
@@ -262,7 +262,7 @@ func parseVmess(rawURL string) (proxy, error) {
 		return nil, err
 	}
 	security := "none"
-	if vj.TLS == "tls" {
+	if parseSecurity(vj.TLS) == "tls" {
 		security = "tls"
 	}
 	scy := vj.Scy
@@ -363,10 +363,15 @@ func proxyType(p proxy) (protocol, security string) {
 	}
 }
 
-// normalizeSecurity приводит значение security транспорта к каноническому виду: пустое
-// значение считается "none" (транспорт без TLS).
+// parseSecurity приводит security транспорта из ссылки к нижнему регистру без пробелов
+// по краям.
+func parseSecurity(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+// normalizeSecurity возвращает security транспорта для typeFilter: пустое значение
+// считается "none" (транспорт без TLS).
 func normalizeSecurity(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
 	if s == "" {
 		return "none"
 	}
