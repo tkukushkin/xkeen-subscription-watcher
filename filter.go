@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -61,4 +62,74 @@ func normalizeGlob(pattern string) (string, error) {
 		return "", err
 	}
 	return p, nil
+}
+
+// typeFilter отбирает узлы подписки по протоколу и security транспорта: если задан хотя бы
+// один include, остаются только узлы, подходящие под него; затем отбрасываются узлы, подходящие
+// под любой exclude.
+type typeFilter struct {
+	includeProtocol []string
+	excludeProtocol []string
+	includeSecurity []string
+	excludeSecurity []string
+}
+
+var validProtocols = map[string]bool{
+	"vless":       true,
+	"vmess":       true,
+	"trojan":      true,
+	"shadowsocks": true,
+	"hysteria2":   true,
+}
+
+var validSecurities = map[string]bool{
+	"reality": true,
+	"tls":     true,
+	"none":    true,
+}
+
+func newTypeFilter(includeProtocol, excludeProtocol, includeSecurity, excludeSecurity []string) (typeFilter, error) {
+	f := typeFilter{}
+	var err error
+	if f.includeProtocol, err = normalizeTypeList(includeProtocol, validProtocols, "--include-protocol"); err != nil {
+		return typeFilter{}, err
+	}
+	if f.excludeProtocol, err = normalizeTypeList(excludeProtocol, validProtocols, "--exclude-protocol"); err != nil {
+		return typeFilter{}, err
+	}
+	if f.includeSecurity, err = normalizeTypeList(includeSecurity, validSecurities, "--include-security"); err != nil {
+		return typeFilter{}, err
+	}
+	if f.excludeSecurity, err = normalizeTypeList(excludeSecurity, validSecurities, "--exclude-security"); err != nil {
+		return typeFilter{}, err
+	}
+	return f, nil
+}
+
+func normalizeTypeList(items []string, allowed map[string]bool, flag string) ([]string, error) {
+	var out []string
+	for _, item := range items {
+		item = strings.ToLower(strings.TrimSpace(item))
+		if !allowed[item] {
+			return nil, fmt.Errorf("неизвестное значение для %s: %q", flag, item)
+		}
+		out = append(out, item)
+	}
+	return out, nil
+}
+
+func (f typeFilter) allows(protocol, security string) bool {
+	if len(f.includeProtocol) > 0 && !slices.Contains(f.includeProtocol, protocol) {
+		return false
+	}
+	if slices.Contains(f.excludeProtocol, protocol) {
+		return false
+	}
+	if len(f.includeSecurity) > 0 && !slices.Contains(f.includeSecurity, security) {
+		return false
+	}
+	if slices.Contains(f.excludeSecurity, security) {
+		return false
+	}
+	return true
 }
