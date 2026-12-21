@@ -4,12 +4,18 @@ on:
   release:
     types: [created]
 
+permissions: {}
+
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write # загрузка бинарников в релиз
 
     strategy:
       matrix:
@@ -32,12 +38,15 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v6
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      with:
+        persist-credentials: false
 
     - name: Setup Go
-      uses: actions/setup-go@v6
+      uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
       with:
         go-version-file: go.mod
+        cache: false
 
     - name: Build
       env:
@@ -46,9 +55,13 @@ jobs:
         GOARM: ${{ matrix.goarm }}
         GOMIPS: ${{ matrix.gomips }}
         CGO_ENABLED: "0"
-      run: go build -trimpath -ldflags="-s -w -X main.version=${{ github.event.release.tag_name }}" -o xkeen-subscription-watcher-linux-${{ matrix.suffix }} .
+        TAG: ${{ github.event.release.tag_name }}
+        SUFFIX: ${{ matrix.suffix }}
+      run: go build -trimpath -ldflags="-s -w -X main.version=$TAG" -o "xkeen-subscription-watcher-linux-$SUFFIX" .
 
     - name: Upload release asset
       env:
         GH_TOKEN: ${{ github.token }}
-      run: gh release upload "${{ github.event.release.tag_name }}" xkeen-subscription-watcher-linux-${{ matrix.suffix }}
+        TAG: ${{ github.event.release.tag_name }}
+        SUFFIX: ${{ matrix.suffix }}
+      run: gh release upload "$TAG" "xkeen-subscription-watcher-linux-$SUFFIX"

@@ -47,7 +47,12 @@ echo "Последняя версия: $TAG"
 DOWNLOAD_URL="https://github.com/$REPO/releases/download/$TAG/xkeen-subscription-watcher-linux-$ARCH"
 
 echo "Скачиваем $DOWNLOAD_URL ..."
-curl -sSLo "$INSTALL_PATH" "$DOWNLOAD_URL"
-chmod +x "$INSTALL_PATH"
+if ! curl -sSfLo "$INSTALL_PATH.tmp" "$DOWNLOAD_URL"; then
+    rm -f "$INSTALL_PATH.tmp"
+    echo "Не удалось скачать $DOWNLOAD_URL" >&2
+    exit 1
+fi
+chmod +x "$INSTALL_PATH.tmp"
+mv "$INSTALL_PATH.tmp" "$INSTALL_PATH"
 
 echo "Установлено: $INSTALL_PATH ($TAG, $ARCH)"
